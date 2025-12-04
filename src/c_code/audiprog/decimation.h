@@ -19,15 +19,19 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
 
+/* decimation.h */
+/* Modernized for Cross-Platform Compatibility */
+
 #if !defined( DECIMATION_H )
 #define DECIMATION_H
 
-extern void setup_decimation();
-extern void setup_omef();
-extern void init_decimation();
-extern void init_omef();
+#include <stdint.h> /* [新增] 引入标准整数类型 */
+
+extern void setup_decimation(void);
+extern void setup_omef(void);
+extern void init_decimation(void);
+extern void init_omef(void);
 extern void decimate(double xn);
 extern double omef(double xn);
 
 #endif /* !defined( DECIMATION_H ) */
-

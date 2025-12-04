@@ -19,15 +19,19 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
 
+/* sigio.h */
+/* Modernized for Cross-Platform Compatibility */
+
 #if !defined( SIGIO_H )
 #define SIGIO_H
 
-extern void startup_sigio();
-extern double expansion(int indx);
-extern int compression(double x);
-extern double new_sample(int bytes,int *last);
-extern void write_sample(int bytes,int last,double x);
-extern void set_sigioread_format(int format);
+#include <stdint.h> /* [新增] 引入标准整数类型 */
+
+extern void startup_sigio(void);
+extern double expansion(int32_t indx);
+extern int32_t compression(double x);
+extern double new_sample(int32_t bytes, int32_t *last);
+extern void write_sample(int32_t bytes, int32_t last, double x);
+extern void set_sigioread_format(int32_t format);
 
 #endif /* !defined( SIGIO_H ) */
-

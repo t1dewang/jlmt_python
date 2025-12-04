@@ -19,12 +19,14 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
 
+/* filterbank.h */
+/* Modernized for Cross-Platform Compatibility */
+
 #if !defined( FILTERBANK_H )
 #define FILTERBANK_H
 
-extern void setup_filterbank();
-extern void init_filterbank();
-extern void filterbank();
+extern void setup_filterbank(void);
+extern void init_filterbank(void);
+extern void filterbank(void);
 
 #endif /* !defined( FILTERBANK_H ) */
-

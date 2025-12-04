@@ -19,24 +19,30 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
 
-/***************************************************************************
-   Declaration of constants, types and variables and functions
-   which are visible at the general outline level.
- ***************************************************************************/
+/* audiprog.h */
+/* Modernized for Cross-Platform Compatibility (Windows/Linux/macOS) */
 
-#include <command.h>
-#include <pario.h>
-#include <sigio.h>
+/* audiprog.h */
+/* Modernized for Cross-Platform Compatibility (Windows/Linux/macOS) */
 
 #if !defined( AUDIPROG_H )
 #define AUDIPROG_H
+
+#include <stdint.h> /* [新增] 引入标准整数库 */
+
+// [修改] 假设 library 文件夹与 audiprog 文件夹是兄弟目录
+// 如果编译报错找不到文件，请确认你的目录结构
+#include "../library/command.h"
+#include "../library/pario.h"
+#include "../library/sigio.h"
 
 #define pi           3.14159
 #define max_nchan    40        /* maximum number of channels */
 #define fspont       0.05      /* spontaneous firing rate */
 
-typedef double rvector[max_nchan+1];
-typedef long   ivector[max_nchan+1];
+// [重点修改] 将 long 改为 int32_t，防止 64 位系统内存溢出
+typedef double  rvector[max_nchan+1];
+typedef int32_t ivector[max_nchan+1]; 
 
 extern double  Tdecim;     /* delay introduced by decimation unit (ms)  */
 extern double  Tmodel;     /* delay introduced by rest of model (ms)    */
@@ -78,4 +84,3 @@ extern rvector yres;       /* xxx outputs at multiples of step.Tsmp     */
 extern double  factor;     /* multiplication factor for input samples   */
 
 #endif /* AUDIPROG_H */
-

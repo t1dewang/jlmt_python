@@ -19,13 +19,18 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
 
+/* cpupitch.h */
+/* Modernized for Cross-Platform Compatibility */
+
 #if !defined( CPUPITCH_H )
 #define CPUPITCH_H
 
-extern void setup_pitch();
-extern void init_pitch();
-extern void analyse_ev(int p);
-extern void extract_pitch(long *T0, double *evid);
+#include <stdint.h> /* [新增] */
+
+extern void setup_pitch(void);
+extern void init_pitch(void);
+extern void analyse_ev(int32_t p);
+extern void extract_pitch(int32_t *T0, double *evid);
 
 #endif /* !defined( CPUPITCH_H ) */
 

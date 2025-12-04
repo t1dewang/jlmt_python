@@ -41,24 +41,57 @@
 
 
 
-#pragma once
+// --------------------------------------------------------------------------------
+//  IPEMAuditoryModel.h
+// --------------------------------------------------------------------------------
+//  Modernized for Cross-Platform Compatibility (Windows/Linux/macOS)
+//  Fixed: 'long' type ambiguity replaced with fixed-width 'int32_t'
+// --------------------------------------------------------------------------------
+
+#ifndef IPEM_AUDITORY_MODEL_H
+#define IPEM_AUDITORY_MODEL_H
 
 #include <stdlib.h>
+#include <stdint.h> // [新增] 引入标准整数类型
 
+enum { sffWav = 0, SffSnd };
 
-/*these variables become globals now, since we are using C instead of C++
-  and we want to use them across more than one function */	
-enum {sffWav = 0, SffSnd };
+// -----------------------------------------------------------------------------
+// [重要修改] 全局变量声明 (使用 extern)
+// -----------------------------------------------------------------------------
+// 原代码直接在这里定义变量，会导致 "multiple definition" 链接错误。
+// 我们加上 extern，表示这些变量的内存在 .c 文件中分配。
+// 同时将 long 修改为 int32_t 以匹配 Linux/Mac 上的预期大小。
+// -----------------------------------------------------------------------------
 
-long	mNumOfChannels;
-double	mFirstFreq;
-double	mFreqDist;
-char	mInputFileName[256];
-char	mInputFilePath[256];
-char	mOutputFileName[256];
-char	mOutputFilePath[256];
-double	mSampleFrequency;
-long	mSoundFileFormat;
+extern int32_t  mNumOfChannels;     // 原 long -> int32_t
+extern double   mFirstFreq;
+extern double   mFreqDist;
+
+extern char     mInputFileName[256];
+extern char     mInputFilePath[256];
+extern char     mOutputFileName[256];
+extern char     mOutputFilePath[256];
+
+extern double   mSampleFrequency;
+extern int32_t  mSoundFileFormat;   // 原 long -> int32_t
+
+// -----------------------------------------------------------------------------
+// 函数声明 (方便 Cython 或其他 C 代码调用)
+// -----------------------------------------------------------------------------
+void IPEMAuditoryModel_Setup(int32_t inNumOfChannels,
+                             double inFirstFreq,
+                             double inFreqDist,
+                             const char* inInputFileName,
+                             const char* inInputFilePath,
+                             const char* inOutputFileName,
+                             const char* inOutputFilePath,
+                             double inSampleFrequency,
+                             int32_t inSoundFileFormat);
+
+int32_t IPEMAuditoryModel_Process(void);
+
+#endif // IPEM_AUDITORY_MODEL_H
 
 
 

@@ -22,49 +22,44 @@
 /***************************************************************************
     A U D I T O R Y  M O D E L  B A S E D  S P E E C H  A N A L Y S I S
  ***************************************************************************/
+/* audimod.c */
+/* Modernized for Cross-Platform Compatibility */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <stdint.h>
 
 #include "audiprog.h"
 #include "audimod.h"
 #include "decimation.h"
 #include "filterbank.h"
 #include "hcmbank.h"
+#include "ecebank.h" 
+#include "cpu.h" 
 
-/* KT 19990525
-#include "ecebank.h"
-#include "cpu.h"
-*/
-
-#define width      16
+#define width 16
 
 static double      delay;             /* delay introduced by model    */
 static parameters  par[width-1+1];            
-static long        par_ptr;           /* pointer to most recent frame */
-static int         one_byte;
-static double      tend,tout;
-static double      t,Tsmp;
-static long        pitch_delay;       /* get pitch from frame[n+pitch_delay] */
-static int         auto_factor;
+static int32_t     par_ptr;           /* pointer to most recent frame */
+static int32_t     one_byte;
+static double      tend, tout;
+static double      t, Tsmp;
+static int32_t     pitch_delay;       /* get pitch from frame[n+pitch_delay] */
+static int32_t     auto_factor;
 
+extern void setup_omef(void);
+extern void init_omef(void);
+extern double omef(double x);
 
-void setup_modules()
-/***********************************************************************
-  Add extra 10 ms to pitch delay, due to pitch window length which
-  is larger than erl-analysis window length
- ***********************************************************************/
+void setup_modules(void)
 {
  startup_sigio(); 
  setup_omef(); 
  setup_filterbank();
- setup_decimation(); /* KT: JPM "setup_decimation NA setup_filterbank" */
+ setup_decimation(); 
  setup_hcmbank(); 
-
-/* KT 19990525
- setup_ecebank(); 
- setup_cpu();
-
- pitch_delay=shift;
- if (pitch_delay>7) printf("%s\n","Error: Tframe must be > 3 ms (for pitch)");
-*/
 }
 
 void init_modules(const char* inOutputFileName)
@@ -73,74 +68,63 @@ void init_modules(const char* inOutputFileName)
  init_decimation(); 
  init_filterbank(); 
  init_hcmbank(inOutputFileName); 
-
-/* KT 19990525
- init_ecebank(); 
- init_cpu();
-*/
 }
 
-/* Finalize modules */
-/* KT 19990525      */
-void finish_modules()
+void finish_modules(void)
 {
-	finish_hcmbank();
+    finish_hcmbank();
 }
 
-long specify_parameters(long inNumOfChannels, double inFirstFreq, double inFreqDist, double inSampleFrequency)
+int32_t specify_parameters(int32_t inNumOfChannels, double inFirstFreq, double inFreqDist, double inSampleFrequency)
 {
-	/* KT adapted */
-	if (inNumOfChannels > max_nchan)
-	{
-		printf("ERROR:\nToo many channels! Max. = 40");
-		return -1;
-	}
-	nchan = inNumOfChannels;	// given, checked with max_nchan
-	uc1 = inFirstFreq;			// given
-	duc = inFreqDist;			// given
-	fssig = inSampleFrequency/1000;	// (kHz) should better be extracted from sound file...
-	// Tframe stays fixed to 10 (time between frames)
-	// Nerl stays fixed to 5 (number of erl samples/frame)
+    if (inNumOfChannels > max_nchan)
+    {
+        printf("ERROR:\nToo many channels! Max. = 40");
+        return -1;
+    }
+    nchan = inNumOfChannels;    
+    uc1 = inFirstFreq;          
+    duc = inFreqDist;           
+    fssig = inSampleFrequency/1000.0; 
 
-	// KT 19991006
-//	if (fssig>=16) { ndecim=3; Tse=8.0/fssig; } else { ndecim=2; Tse=4.0/fssig; }
-	ndecim = 1; Tse = 2.0/fssig; 
+    // KT 19991006 logic
+    ndecim = 1; 
+    Tse = 2.0/fssig; 
 
-	Terl=Tframe/Nerl;
-	return 0;
+    Terl = Tframe/Nerl;
+    return 0;
 }
 
-void scale_frame(int *vuv,parameters frame)
-/*********************************************************************
-   Replace the pitch (in Tsmp) by the fundamental (in kHz)
-   Replace the pitch and V/UV evidence over 30 ms to the left in
-   the output stream (=frame)
- *********************************************************************/
-{int i;
- long m; 
+void scale_frame(int32_t *vuv, parameters frame)
+{
+ int32_t i;
+ int32_t m; 
 
  if (par[par_ptr][nchan+1]!=0) 
     par[par_ptr][nchan+1]=fsmp/(par[par_ptr][nchan+1]);
- m=par_ptr-pitch_delay; if (m<0)  m=m+width;
+ 
+ m=par_ptr-pitch_delay; 
+ if (m<0) m=m+width;
+ 
  for (i=1;i<=npar_max;i++) frame[i]=par[m][i];
  frame[nchan+1]=par[par_ptr][nchan+1]; 
  frame[nchan+2]=par[par_ptr][nchan+2];
  if (frame[nchan+1]!=0) *vuv=1; else *vuv=0;
 }
 
-long startup_audiprog(int bytes,int *nspect,int *npar,
-					  long inNumOfChannels,double inFirstFreq,double inFreqDist,double inSampleFrequency)
+int32_t startup_audiprog(int32_t bytes, int32_t *nspect, int32_t *npar,
+                      int32_t inNumOfChannels, double inFirstFreq, double inFreqDist, double inSampleFrequency)
 {
- long theResult = 0;
+ int32_t theResult = 0;
  one_byte=bytes; 
  theResult = specify_parameters(inNumOfChannels,inFirstFreq,inFreqDist,inSampleFrequency);
  if (theResult == 0)
  {
-	 setup_modules(); 
-	 delay=Tdecim+Tmodel; 
-	 printf("%s%7.3f%7.3f%7.3f%4d\n","Td,Tm,delay,Ne =",Tdecim,Tmodel,delay,Ne);
-	 *nspect=nchan; 
-	 *npar=nchan+Nerl+3;
+     setup_modules(); 
+     delay=Tdecim+Tmodel; 
+     printf("%s%7.3f%7.3f%7.3f%4d\n","Td,Tm,delay,Ne =",Tdecim,Tmodel,delay,Ne);
+     *nspect=nchan; 
+     *npar=nchan+Nerl+3;
  }
  return theResult;
 }
@@ -148,7 +132,7 @@ long startup_audiprog(int bytes,int *nspect,int *npar,
 void init_factor(text_line filename)
 {
  double smax,sn;
- int last;
+ int32_t last;
 
  if (open_readfile(filename))
  {
@@ -159,39 +143,39 @@ void init_factor(text_line filename)
      smax=max(smax,fabs(sn));
    }
    while (!last);
-   factor=max(1.0,0.75/smax);
-   close_readfile(); /* !!!!! */
+   // 避免除零
+   if (smax == 0) factor = 1.0;
+   else factor=max(1.0,0.75/smax);
+   
+   close_readfile(); 
  }
  else factor=1.0;
  printf("factor = %f\n",factor);
 }
 
-int init_analysis(text_line filename,const char* inOutputFileName)
-/**********************************************************************
-    The signal is supposed to be surrounded by two silent intervals
-    of at least 20 ms long.
-    The spectrum generated at frame n is supposed to correspond to
-    time n.Tframe (n=1..nframe)
- **********************************************************************/
-{int m,p;
+int32_t init_analysis(text_line filename, const char* inOutputFileName)
+{
+ int32_t m,p;
 
  if (auto_factor) init_factor(filename);
- init_modules(inOutputFileName); n=0; nmod=0; t=0; tout=delay+Tframe; tend=0; 
- Tsmp=1/fsmp; par_ptr=0; 
+ init_modules(inOutputFileName); 
+ n=0; nmod=0; t=0; tout=delay+Tframe; tend=0; 
+ if (fsmp != 0) Tsmp=1.0/fsmp; else Tsmp=0.05; // 防止除零
+ 
+ par_ptr=0; 
  for (m=0;m<=width-1;m++) for (p=1;p<=nchan+Nerl+3;p++) par[m][p]=0;
  return open_readfile(filename);
 }
 
-/* Finalize analysis of one file */
-/* KT 19990525 */
-void finish_analysis()
+void finish_analysis(void)
 {
-	finish_modules();
+    finish_modules();
 }
 
-int one_frame(int *last,parameters frame)
-{long   cnt;
- int    vuv;
+int32_t one_frame(int32_t *last, parameters frame)
+{
+ int32_t cnt;
+ int32_t vuv;
  double sn;
 
  if (tend!=0) *last=1; else *last=0; 
@@ -202,34 +186,26 @@ int one_frame(int *last,parameters frame)
   {sn=factor*new_sample(one_byte,last);
    if (*last) {tend=n*Tsmp+delay+2*Tframe; close_readfile();}
   }
+  
+  // 核心计算循环
   sn=omef(sn); 
   decimate(sn); 
   filterbank(); 
   hcmbank(); 
 
-/* KT 19990525
-  ecebank(); 
-  cpu();
-*/
   if (fsmp!=fssig) 
   {sn=0; n++; t=t+Tsmp; 
    nmod++; if (nmod==max_step) nmod=0;
    decimate(sn); 
    filterbank(); 
    hcmbank(); 
-
-/* KT 19990525
-   ecebank(); 
-   cpu();
-*/
   }
+  
   n++; t=t+Tsmp; nmod++; if (nmod==max_step) nmod=0;
+  
   if (((n & Nemask)==0) && (t>=tout))  
   {if (par_ptr==width-1) par_ptr=0; else par_ptr++;
 
-/* KT 19990525
-   results(t-tout,par[par_ptr]); 
-*/
    scale_frame(&vuv,frame); 
 
    tout=tout+Tframe;
@@ -237,7 +213,7 @@ int one_frame(int *last,parameters frame)
   } 
  }
  while (cnt>0);
+ 
  if ((tend!=0) && (tout>=tend)) *last=1; else *last=0;
  return vuv;
 }
-

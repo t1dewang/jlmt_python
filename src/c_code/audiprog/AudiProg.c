@@ -26,9 +26,17 @@
     A U D I T O R Y  M O D E L  B A S E D  S P E E C H  A N A L Y S I S
  ***************************************************************************/
 
-#include <filenames.h>
+/* audiprog.c */
+/* Modernized for Cross-Platform Compatibility */
+
+#include <stdint.h>
+#include <string.h>
+#include <stdio.h>
+
+// [修改] 引用路径调整
+#include "../library/filenames.h" 
 #include "audiprog.h"
-#include "audimod.h"
+#include "audimod.h" 
 
 static text_line infile,outfile;
 static int bytes;
@@ -58,12 +66,12 @@ rvector uc;         /* corresponding critical band units         */
 ivector x2;         /* is there a need to upsample after BPF?    */
 ivector step;       /* time steps used in analysis channels      */
 ivector stepmask;   /* stepmask=step-1 = mask for MOD replacement*/
-/* JPM: 20/10/98: new implementation of channel selection ********/
+
 int     max_step;   /* maximum step encountered in channels      */
 int     nmod;       /* time modulo max_step                      */
 int     low_ch[16]; /* lowest channel to process for different   */
                     /* values of nmod                            */
-/*****************************************************************/
+
 double  decim[5+1]; /* decimation products                       */
 ivector indx;       /* index in decimation product array         */
 rvector ybpf;       /* BPF outputs at multiples of step.Tsmp     */
@@ -76,18 +84,18 @@ rvector yres;       /* xxx outputs at multiples of step.Tsmp     */
 double  factor;     /* multiplication factor for input samples   */
 
 
-long analyse_signal(const char* inOutputFile)
+// [修改] long -> int32_t
+int32_t analyse_signal(const char* inOutputFile)
 /**********************************************************************
     The signal is supposed to be surrounded by two silent intervals 
     of at least 20 ms long.
-    The spectrum generated at frame n is supposed to correspond to
-    time n.Tframe (n=1..nframe).
  **********************************************************************/
-{int        vuv;
+{
+ int        vuv;
  int        last;
- parameters frame;
+ parameters frame; // [警告] parameters 结构体定义在 pario.h 中，也必须检查那里有没有 long！
 
- if (!init_analysis(infile,inOutputFile)) return -1;
+ if (!init_analysis(infile, (char*)inOutputFile)) return -1; // 强转消除 const 警告
 
  printf("Analysing %s\n",infile); 
  if (!open_writefile(outfile)) 
@@ -97,27 +105,22 @@ long analyse_signal(const char* inOutputFile)
   write_frame(vuv,nspect,frame);
  } 
  while (!last);
- close_writefile(); /* readfile is closed in one_frame !!!! */
+ close_writefile(); 
  printf("nsamp: %d\n",n);
- finish_analysis();	/* KT 19990525 */
+ finish_analysis();	
  
  return 0;
 }
 
-void file_information(long inSoundFileFormat)
+// [修改] long -> int32_t
+void file_information(int32_t inSoundFileFormat)
 {
  int w;
  w=1;
  strcpy(output_extension,".audi");
-/* adapted KT 
-   should extract information from sound file at this point */
-/*
- text_line s;
- strcpy(s,"format (0=samples,1=bytes,2=wave,3=b16,4=b08,5=pcm) ");
- get_one_integer(usual,s,&w);
-*/
+
  w = inSoundFileFormat;
- if (w != 2) { printf("KT MUST CHECK NON-WAV FORMAT !!!!!!!!!!!!"); } // TBI
+ if (w != 2) { printf("KT MUST CHECK NON-WAV FORMAT !!!!!!!!!!!!\n"); } 
  bytes=(w==1);
  strcpy(filename_prefix,"");
  if (w>1) set_sigioread_format(w);
@@ -127,21 +130,24 @@ void file_information(long inSoundFileFormat)
 // -----------------------------------------------------------------------------
 //  AudiProg
 // -----------------------------------------------------------------------------
-// Main entry point for the auditory model
+// [修改] 入口函数：所有的 long 参数和返回值全部改为 int32_t
 
-long AudiProg (long inNumOfChannels, double inFirstFreq, double inFreqDist,
+int32_t AudiProg (int32_t inNumOfChannels, double inFirstFreq, double inFreqDist,
 			const char* inInputFileName, const char* inInputFilePath,
 			const char* inOutputFileName, const char* inOutputFilePath,
-			double inSampleFrequency, long inSoundFileFormat)
+			double inSampleFrequency, int32_t inSoundFileFormat)
 {
-	long theLength = 0;
-	long theResult = 0;
+    // [修改] 局部变量类型修正
+	int32_t theLength = 0;
+	int32_t theResult = 0;
 	char theOutputFile[256]; 
 
 	file_information(inSoundFileFormat); 
 	
 	// Setup input file
-	theLength = strlen(inInputFilePath);
+	if (inInputFilePath == NULL) theLength = 0;
+    else theLength = (int32_t)strlen(inInputFilePath);
+
 	if (theLength == 0) infile[0] = '\0';
 	else
 	{
@@ -151,7 +157,9 @@ long AudiProg (long inNumOfChannels, double inFirstFreq, double inFreqDist,
 	strcat(infile,inInputFileName);
 	
 	// Setup output file
-	theLength = strlen(inOutputFilePath);
+    if (inOutputFilePath == NULL) theLength = 0;
+    else theLength = (int32_t)strlen(inOutputFilePath);
+
 	if (theLength == 0) theOutputFile[0] = '\0';
 	else
 	{
@@ -162,10 +170,11 @@ long AudiProg (long inNumOfChannels, double inFirstFreq, double inFreqDist,
 
 	strcpy(outfile,"outfile.dat");
 
+    // [注意] 这里的 startup_audiprog 如果在 pario.h 中定义，
+    // 请务必确认它是否接受 int 指针。我们这里传入的是 int32_t 变量的地址。
 	theResult = startup_audiprog(bytes,&nspect,&nr_of_par,
 								 inNumOfChannels,inFirstFreq,inFreqDist,inSampleFrequency);
 	if (theResult != 0) return theResult;
 
 	return analyse_signal(theOutputFile);
 }
-

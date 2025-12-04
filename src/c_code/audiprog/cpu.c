@@ -22,22 +22,27 @@
 /*************************************************************************
     Central Processing Unit of the Auditory Model
  *************************************************************************/
- 
+/* cpu.c */
+/* Modernized for Cross-Platform Compatibility */
+
+#include <stdio.h>
+#include <stdint.h>
+
 #include "audiprog.h"
 #include "cpupitch.h"
 #include "cpu.h"
+#include "../library/command.h"
 
 #define max_nbuf 32
 
 static double  Terlbuf;       /* time between computations of erl_sum */
-static long    Nerlbuf;       /* ratio between Terlbuf and Tse */
+static int32_t Nerlbuf;       /* ratio between Terlbuf and Tse (long -> int32_t) */
 static double  erl_buf[max_nbuf-1+1];
                               /* contains last (Tframe/Tse) samples erl_sum */
-static long    pbuf;          /* Tframe/Tse */
-static long    nbuf;          /* pointer to most recent sample in buffer */
+static int32_t pbuf;          /* Tframe/Tse (long -> int32_t) */
+static int32_t nbuf;          /* pointer to most recent sample in buffer (long -> int32_t) */
 
-
-void setup_cpu()
+void setup_cpu(void)
 {
  Nerlbuf=round_int(Terl*fsmp);
  Terlbuf=(double)Nerlbuf/fsmp;
@@ -48,21 +53,17 @@ void setup_cpu()
  else printf("%s%4d%4d\n","nbuf,Nerl =",nbuf,Nerl);
 }
 
-void init_cpu()
-/**********************************************************************
-   Initialize the state variables of the CPU module
- **********************************************************************/
-{int p;
+void init_cpu(void)
+{
+ int32_t p;
 
  pbuf=0; for (p=0;p<=max_nbuf-1;p++) erl_buf[p]=nchan*fspont;
  init_pitch();
 }
 
-void cpu()
-/**********************************************************************
-   If n is a multiple of Ne samples: look for extrema in ev(n,p)
- **********************************************************************/
-{int p;
+void cpu(void)
+{
+ int32_t p;
 
  if ((n & Nemask)==0) for (p=1;p<=nchan;p++) analyse_ev(p);
  if ((n % Nerlbuf)==0)
@@ -74,40 +75,28 @@ void cpu()
  }
 }
 
-void results(double dt,parameters par)
-/**********************************************************************
-   Compute pitch and voicing evidence and put the results in parameter
-   vector PAR.
-    - par[1..nchan]  : erl values for different channels at time tm,
-                       obtained by interpolating between values at the
-                       current time t0=tm+dt, and those at t1=t0-Terl.
-    - pitch+evidence : pitch and voicing evidence of current frame,
-                       but based on postprocessing of frames m-shift
-                       to m+shift (===> delay of shift frames)
-    - total_erl      : 5 times average total erl (sum over channels)
-                       in frame of length Tframe
-    - erl_buf        : samples of the total sum of erl-contributions
-                       measured at tj=tm-(Nerl-j).Terl (j=1,..,Nerl).
-                       (again: linear interpolation is used).
-   The total number of parameters (NPAR) is nchan+Nerl+3
- **********************************************************************/
-{long   p,m,m1,k;
+void results(double dt, parameters par)
+{
+ int32_t p,m,m1,k; /* long -> int32_t */
  double rx,ry,rz,sum,t,tT;
 
- rx=dt/Tse; ry=1-rx; sum=0;
+ rx=dt/Tse; ry=1.0-rx; sum=0;
  for (p=1;p<=nchan;p++)
  {sum=ry*erl[p]+rx*prev_erl[p]-fspont;
-  if (sum>0) par[p]=4*sum; else par[p]=0.0;
+  if (sum>0) par[p]=4.0*sum; else par[p]=0.0;
  }
  sum=0;
  for (p=1;p<=Nerl;p++)
- {t=dt+(Nerl-p)*Terl; tT=t/Terlbuf; k=(long)(tT);
+ {t=dt+(Nerl-p)*Terl; tT=t/Terlbuf; k=(int32_t)(tT);
   m=pbuf-k; if (m<0) m=m+max_nbuf;
   if (m==0) m1=max_nbuf-1; else m1=m-1; 
   rx=tT-k; /* rx=(t-k*Terlbuf)/Terlbuf; */
-  rz=rx*erl_buf[m1]+(1-rx)*erl_buf[m]-nchan*fspont;
+  rz=rx*erl_buf[m1]+(1.0-rx)*erl_buf[m]-nchan*fspont;
   if (rz>0.0) par[nchan+3+p]=rz; else par[nchan+3+p]=0.0; sum=sum+rz;
  }
- extract_pitch(&m,&par[nchan+2]); par[nchan+1]=m; par[nchan+3]=4*sum/Nerl;
+ 
+ // extract_pitch 应该在 cpupitch.c 中定义，确保它接受 int32_t 指针
+ extract_pitch(&m, &par[nchan+2]); 
+ par[nchan+1]=(double)m; 
+ par[nchan+3]=4.0*sum/Nerl;
 }
-

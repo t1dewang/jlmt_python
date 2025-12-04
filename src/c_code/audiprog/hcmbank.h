@@ -19,13 +19,21 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
 
+/* hcmbank.h */
+/* Modernized for Cross-Platform Compatibility */
+
 #if !defined( HCMBANK_H )
 #define HCMBANK_H
 
-extern void setup_hcmbank();
+#include <stdint.h> /* [新增] 引入标准整数类型 */
+
+extern void setup_hcmbank(void);
 extern void init_hcmbank(const char* inOutputFileName);
-extern void hcmbank();
-extern void finish_hcmbank ();
+extern void hcmbank(void);
+extern void finish_hcmbank(void);
+
+// [新增] 辅助函数，确保其他模块也能正确访问文件关闭逻辑
+extern int32_t HCMBank_OpenEnvelopeFile(const char* inFileNameWithPath);
+extern void HCMBank_CloseEnvelopeFile(void);
 
 #endif /* !defined( HCMBANK_H ) */
-

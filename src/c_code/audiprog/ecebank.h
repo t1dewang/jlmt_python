@@ -19,12 +19,17 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
 
+/* ecebank.h */
+/* Modernized for Cross-Platform Compatibility */
+
 #if !defined( ECEBANK_H )
 #define ECEBANK_H
 
-extern void setup_ecebank();
-extern void init_ecebank();
-extern void ecebank();
+#include <stdint.h> /* [新增] */
+
+extern void setup_ecebank(void);
+extern void init_ecebank(void);
+extern void ecebank(void);
 
 #endif /* !defined( ECEBANK_H ) */
 

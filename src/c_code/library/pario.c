@@ -75,23 +75,41 @@ Exported variables
 Exported types
    parameters : array of 80 reals
  *********************************************************************/
+/* pario.c */
+/* Modernized for Cross-Platform Compatibility */
 
-#include <command.h>
-#include <pario.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdint.h>
+#include <math.h>
 
-int  nr_of_par=22;      /* nr of parameters/frame    */
-int  nspect=20;         /* nr of spectral parameters */
-int  parformat=0;       /* inputfile format (0=DSPS) */
-int  partype=8;         /* parameter type            */
+// [修改] 使用双引号引用同目录下的头文件
+#include "command.h" 
+#include "pario.h"
+
+// [新增] 防止 round_int 未定义 (如果 command.h 里没有)
+#ifndef round_int
+#define round_int(x) ((int)((x) >= 0 ? (x) + 0.5 : (x) - 0.5))
+#endif
+
+// [修改] 全局变量定义改为 int32_t
+int32_t  nr_of_par=22;      /* nr of parameters/frame    */
+int32_t  nspect=20;         /* nr of spectral parameters */
+int32_t  parformat=0;       /* inputfile format (0=DSPS) */
+int32_t  partype=8;         /* parameter type            */
  
 
-double spectral_parameter(int p)
-{int i1,i2;
+double spectral_parameter(int32_t p)
+{
+ int32_t i1,i2;
  double val;
 
+ // 注意：item, atof 应该来自 command.h
  if (parformat!=0) val=atof(item);
  else
- {i1=item[0]-'0'; if (i1>9) i1=i1-7;
+ {
+  i1=item[0]-'0'; if (i1>9) i1=i1-7;
   i2=item[1]-'0'; if (i2>9) i2=i2-7; i1=16*i1+i2;
   switch (partype)
   {case 1: case 2: case 3: if (i1>=128) i1=i1-256; val=(double)i1/128.0; 
@@ -102,8 +120,9 @@ double spectral_parameter(int p)
  return val;
 }
 
-double special_parameter(int p)
-{double val;
+double special_parameter(int32_t p)
+{
+ double val;
 
  val=atof(item);
  if (parformat==0) switch (partype)
@@ -116,10 +135,12 @@ double special_parameter(int p)
  return val;
 }
 
-int read_frame(parameters par)
-{int p=1;
- int res=0;
+int32_t read_frame(parameters par)
+{
+ int32_t p=1;
+ int32_t res=0;
 
+ // 注意：readfile, answer, maxstrlen, first_item 应该来自 command.h
  while (p<=nspect) 
  {fgets(answer,maxstrlen,readfile);
   if (feof(readfile)) return -1;
@@ -136,8 +157,10 @@ int read_frame(parameters par)
 }
 
 void write_spectral_parameter(double par)
-{int i,j;
+{
+ int32_t i,j;
 
+ // 注意：writefile 来自 command.h
  if (parformat!=0) fprintf(writefile," %10g",par);
  else
  {switch (partype) 
@@ -150,8 +173,9 @@ void write_spectral_parameter(double par)
  }
 }
 
-void write_special_parameter(int p,double par)
-{int i;
+void write_special_parameter(int32_t p,double par)
+{
+ int32_t i;
 
  if (parformat!=0) fprintf(writefile,"%10g",par); 
  else
@@ -167,8 +191,9 @@ void write_special_parameter(int p,double par)
  }
 }
 
-void write_frame(int code,int n_per_line,parameters par)
-{int p,p2;
+void write_frame(int32_t code, int32_t n_per_line, parameters par)
+{
+ int32_t p,p2;
 
  if (nspect>n_per_line) p2=n_per_line; else p2=nspect;
  for (p=1;p<=nspect;p++) 
@@ -186,12 +211,13 @@ void write_frame(int code,int n_per_line,parameters par)
  }
 }
  
-void init_pario()
-{text_line s;
+void init_pario(void)
+{
+ text_line s; // 注意：text_line 定义在 command.h
 
  printf("----- Initialization of module PARIO -----\n");
  strcpy(s,"nr of parameters/frame   ");
- get_one_integer(inpt,s,&nr_of_par);
+ get_one_integer(inpt,s,&nr_of_par); // inpt, usual, get_one_integer 来自 command.h
  strcpy(s,"nr of spectral parameters");
  get_one_integer(usual,s,&nspect);
  strcpy(s,"parameter type (1..9)    ");
@@ -199,4 +225,3 @@ void init_pario()
  strcpy(s,"parfile format : DSPS(=0) or real(#0)");
  get_one_integer(usual,s,&parformat);
 }
- 

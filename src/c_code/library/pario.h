@@ -22,18 +22,20 @@
 #if !defined( PARIO_H )
 #define PARIO_H
 
+#include <stdint.h> /* [新增] 引入标准整数库 */
+
 #define  npar_max   80	/* maximum number of parameters/frame */
  
 typedef double parameters[npar_max+1];
  
-extern int  nr_of_par;      /* nr of parameters/frame	 */
-extern int  nspect;         /* nr of spectral parameters */
-extern int  parformat;      /* inputfile format (0=DSPS) */
-extern int  partype;        /* parameter type		 */
+// [修改] int -> int32_t，确保跨平台一致性
+extern int32_t  nr_of_par;      /* nr of parameters/frame	 */
+extern int32_t  nspect;         /* nr of spectral parameters */
+extern int32_t  parformat;      /* inputfile format (0=DSPS) */
+extern int32_t  partype;        /* parameter type		 */
  
-extern int read_frame(parameters par);
-extern void write_frame(int code,int n_per_line,parameters par); 
-extern void init_pario(); 
+extern int32_t read_frame(parameters par);
+extern void write_frame(int32_t code, int32_t n_per_line, parameters par); 
+extern void init_pario(void); 
 
 #endif /* !defined( PARIO_H ) */
-

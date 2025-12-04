@@ -22,10 +22,18 @@
 /***************************************************************************
     Part of the CPU that is responsible for the pitch extraction
  ***************************************************************************/
+/* cpupitch.c */
+/* Modernized for Cross-Platform Compatibility */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <math.h>
+#include <stdint.h>
+#include <assert.h>
 
 #include "audiprog.h"
-#include "assert.h"
 #include "cpupitch.h"
+#include "../library/command.h" /* 为了 round_int */
 
 #define  nextr      12   /* nr. of evp-extrema that can be stored */
 #define  min_dt      2   /* min. dt between extrema (in ms)       */
@@ -33,17 +41,17 @@
 #define  Twindow    30   /* window length in ms                   */
 
 typedef struct{
-               long     search_max;      /* look for a maximum? */
+               int32_t  search_max;      /* look for a maximum? */
                double   extr;            /* current extremum */
                double   y1,y2;           /* previous and next y */
-               long     indx;            /* where to put extr */
-               long     tmax[nextr-1+1]; /* locations of extrema (in 0.2 ms) */
+               int32_t  indx;            /* where to put extr */
+               int32_t  tmax[nextr-1+1]; /* locations of extrema (in 0.2 ms) */
                double   sum[nextr-1+1];  /* area under extrema */
               } extrdata; /* extrema in evp(8n) pattern */
 
 typedef struct{
-               long     nex;         /* nr. of peaks */
-               long     tmax[30+1];  /* locations */
+               int32_t  nex;         /* nr. of peaks */
+               int32_t  tmax[30+1];  /* locations */
                double   ampl[30+1];  /* amplitudes */
               } peakdata; /* peaks in autocorrelation function */
 
@@ -51,27 +59,31 @@ static double    Tse2;               /* Tse/2 = time unit for pitch analysis  */
 static extrdata  extrd[max_nchan+1]; /* data about extrema in evp(n.Tse)      */
 static double    R[200+1];           /* autocorrelation function (time x Tse2)*/
 static peakdata  peaks[31+1];
-static long      ptr;                /* pointer to current peakdata (in Tse2) */
-static long      prev_T0;            /* previous value of T0 (in Tse2)        */
-static long      max_T0;             /* maximum value of T0 (in Tse2)         */
-static long      Nwindow;            /* window length (in Tse2)               */
-static long      min_dn;             /* minimum time between extrema (in Tse2)*/
-static long      scope;              /* nr. of frames to consider for T0,evid */
+static int32_t   ptr;                /* pointer to current peakdata (in Tse2) */
+static int32_t   prev_T0;            /* previous value of T0 (in Tse2)        */
+static int32_t   max_T0;             /* maximum value of T0 (in Tse2)         */
+static int32_t   Nwindow;            /* window length (in Tse2)               */
+static int32_t   min_dn;             /* minimum time between extrema (in Tse2)*/
+static int32_t   scope;              /* nr. of frames to consider for T0,evid */
 
 
-
-void setup_pitch()
+void setup_pitch(void)
 {
- Tse2=0.5*Tse; min_dn=round_int(min_dt/Tse2); max_T0=round_int(max_pitch/Tse2);
+ Tse2=0.5*Tse; 
+ min_dn=round_int(min_dt/Tse2); 
+ max_T0=round_int(max_pitch/Tse2);
+ // [修复] printf 格式化
  printf("%s%7.3f%4d%4d\n","Tse2,min_dn,max_T0 =",Tse2,min_dn,max_T0);
  assert(max_T0<=200); /* R[m], m=0..max_T0 */
+ 
  Nwindow=round_int((double)Twindow/Tse2);
  shift=round_int(20.0/Tframe); scope=2*(shift)+1;
  printf("%s%4d%4d\n","CPUPITCH: Scope and shift = ",scope,shift);
 }
 
-void init_pitch()
-{int m,p;
+void init_pitch(void)
+{
+ int32_t m,p;
 
  for (p=1;p<=nchan;p++)
  {extrd[p].search_max=0; extrd[p].indx=0;
@@ -81,17 +93,16 @@ void init_pitch()
 }
 
 
-void analyse_ev(int p)
-/*********************************************************************
-   Look for an extremum in the ev(8n) pattern of channel P.
- *********************************************************************/
+void analyse_ev(int32_t p)
 {
 #define  delta  0.0125   /* minimum value accepted as maximum */
 
  double y;
- long   i,dt,t;
+ int32_t i,dt,t;
 
- if (ev[p]>0) y=ev[p]; else y=0.0; t=(2*n) / Ne;
+ if (ev[p]>0) y=ev[p]; else y=0.0; 
+ t=(2*n) / Ne;
+ 
  if (extrd[p].search_max)
  {extrd[p].sum[extrd[p].indx]+=y;
   if (y>extrd[p].extr)
@@ -126,16 +137,13 @@ void analyse_ev(int p)
  }
 }
 
-static void autocorrelation_analysis()
-/*********************************************************************
-   Compute the short time autocorrelation function of the pulse trains
-   represented by the evp-extrema in the different channels.
-   The extremum at index INDX is only reliable if search_max is false
-   and if tmax[indx] is larger than 0.
- *********************************************************************/
-{long p,m,k,last,first,t,dt;
+static void autocorrelation_analysis(void)
+{
+ int32_t p,m,k,last,first,t,dt;
 
- for (m=0;m<=max_T0;m++) R[m]=0; t=2*n / Ne;
+ for (m=0;m<=max_T0;m++) R[m]=0; 
+ t=2*n / Ne;
+ 
  for (p=1;p<=nchan;p++)
  {if (extrd[p].indx==0) last=nextr-1; else last=extrd[p].indx-1;
   if (extrd[p].tmax[last]>=(t-Nwindow))
@@ -161,17 +169,13 @@ static void autocorrelation_analysis()
 }
 
 
-void determine_peaks_in_R()
-/*********************************************************************
-   Collect all peaks in R which are larger than a threshold delta,
-   and put them in PEAKS[ptr] (update ptr first).
- *********************************************************************/
+void determine_peaks_in_R(void)
 {
 #define   peak_delta   0.012   /* min. peak accepted in R */
 
  double y,extr,epsilon;
- long   search_max;
- long   m,indx; 
+ int32_t search_max;
+ int32_t m,indx; 
 
  ptr++; if (ptr==scope) ptr=0; indx=1;
  search_max=0; epsilon=nchan*peak_delta; extr=0;   
@@ -189,15 +193,11 @@ void determine_peaks_in_R()
  peaks[ptr].nex=indx-1;
 }
 
-void extract_pitch(long *T0, double *evid)
-/*********************************************************************
-   Determine the pitch T0 (in multiples of Tsmp) and its evidence.
-   The pitch extraction introduces a delay of SHIFT frames.
- *********************************************************************/
+void extract_pitch(int32_t *T0, double *evid)
 {
 #define   min_ev   0.07  /* minimum evidence for voiced */
 
- long   m,k,i,t,nr,dT0;
+ int32_t m,k,i,t,nr,dT0;
  double ev,vuv_thr;
 
  autocorrelation_analysis();
@@ -206,13 +206,15 @@ void extract_pitch(long *T0, double *evid)
  for (m=1;m<=peaks[nr].nex;m++) 
  {ev=0; t=peaks[nr].tmax[m];
   for (i=0;i<=scope-1;i++) for (k=1;k<=peaks[i].nex;k++) 
-      if ( 10*labs(t-peaks[i].tmax[k]) < (t+peaks[i].tmax[k]) )
+      // [修复] labs -> abs，因为变量是 int32_t
+      if ( 10*abs(t-peaks[i].tmax[k]) < (t+peaks[i].tmax[k]) )
     ev=ev+peaks[i].ampl[k];
   if (ev>*evid) {*T0=(Ne*t) / 2; *evid=ev;}
  }
  vuv_thr=nchan*min_ev; *evid=(*evid)/scope; dT0=(*T0) / 5;
  if (*evid<(0.5*vuv_thr)) *T0=0;
  else if (*evid<vuv_thr) 
-       if ((prev_T0==0) || (labs(prev_T0-*T0)>dT0)) *T0=0; 
+       // [修复] labs -> abs
+       if ((prev_T0==0) || (abs(prev_T0-*T0)>dT0)) *T0=0; 
  prev_T0=*T0;               
 }

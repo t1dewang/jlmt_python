@@ -2,9 +2,10 @@
 # distutils: language = c
 # cython: language_level=3
 
+# [注意] 这里对应 C 语言的声明，必须是 int (32位) 而不是 long
 cdef extern from "IPEMAuditoryModel.h":
     void IPEMAuditoryModel_Setup(
-        long inNumOfChannels,
+        int inNumOfChannels,      # long -> int
         double inFirstFreq,
         double inFreqDist,
         const char* inInputFileName,
@@ -12,9 +13,10 @@ cdef extern from "IPEMAuditoryModel.h":
         const char* inOutputFileName,
         const char* inOutputFilePath,
         double inSampleFrequency,
-        long inSoundFileFormat)
+        int inSoundFileFormat     # long -> int
+    )
 
-    long IPEMAuditoryModel_Process()
+    int IPEMAuditoryModel_Process() # long -> int
 
 def process_file(
     input_filename,
@@ -27,7 +29,7 @@ def process_file(
     sample_frequency=-1.0,
     sound_format="wav"
 ):
-
+    # 字符串编码转换
     cdef bytes b_input_filename = input_filename.encode('utf-8')
     cdef bytes b_output_filename = output_filename.encode('utf-8')
     cdef bytes b_input_filepath = input_filepath.encode('utf-8')
@@ -38,12 +40,14 @@ def process_file(
     cdef const char* c_input_filepath = b_input_filepath
     cdef const char* c_output_filepath = b_output_filepath
 
-    cdef long c_sound_format = 0
+    # [修改] long -> int
+    cdef int c_sound_format = 0
     if sound_format.lower() == "snd":
         c_sound_format = 1  # sffSnd
     else:
         c_sound_format = 0  # sffWav
 
+    # 调用 C 函数
     IPEMAuditoryModel_Setup(
         num_channels,
         first_freq,

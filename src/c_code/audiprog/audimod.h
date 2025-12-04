@@ -19,17 +19,23 @@
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
 
+/* audimod.h */
+/* Modernized for Cross-Platform Compatibility */
+
 #if !defined( AUDIMOD_H )
 #define AUDIMOD_H
 
-#include <command.h>
-#include <pario.h>
+#include <stdint.h>
+#include "../library/command.h"
+#include "../library/pario.h"
 
-extern long startup_audiprog(int bytes,int *nspect,int *npar,
-							 long inNumOfChannels,double inFirstFreq,double inFreqDist,double inSampleFrequency);
-extern int init_analysis(text_line filename,const char* inOutputFileName);
-extern int one_frame(int *last,parameters frame);
-extern void finish_analysis();
+extern int32_t startup_audiprog(int32_t bytes, int32_t *nspect, int32_t *npar,
+                                int32_t inNumOfChannels, double inFirstFreq, 
+                                double inFreqDist, double inSampleFrequency);
+
+extern int32_t init_analysis(text_line filename, const char* inOutputFileName);
+extern int32_t one_frame(int32_t *last, parameters frame);
+extern void finish_analysis(void);
 
 #endif /* !defined( AUDIMOD_H ) */
 

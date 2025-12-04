@@ -46,18 +46,23 @@
  
  ********************************************************************/
 
-#include <command.h>
-#include <filenames.h>
+/* filenames.c */
+/* Modernized for Cross-Platform Compatibility */
 
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+#include "command.h"
+#include "filenames.h"
 
-int        filename_type=1;
+// [修改] int -> int32_t
+int32_t    filename_type=1;
 text_line  subdir_prefix="s";  
 text_line  filename_prefix="z";
 text_line  input_extension="";
 text_line  output_extension="";
 text_line  input_directory="";
 text_line  output_directory=""; 
-
 
 void define_filenameformat(srcds io)
 {
@@ -79,45 +84,62 @@ void define_filenameformat(srcds io)
  }
 }
  
-void type1_name(char *res,int nr)
+void type1_name(char *res, int32_t nr)
 {
- sprintf(res,"%s%4.4ld",filename_prefix,nr);
+ // [重要修复] %ld 改为 %d，因为 nr 现在是 int32_t
+ sprintf(res,"%s%4.4d",filename_prefix,nr);
 }
  
-void type2_name(char *res,int w,int s,int v)
+void type2_name(char *res, int32_t w, int32_t s, int32_t v)
 {
- sprintf(res,"w%2.2lds%2.2ldv%2.2ld",w,s,v);
+ // [重要修复] %ld 改为 %d
+ sprintf(res,"w%2.2ds%2.2dv%2.2d",w,s,v);
 }
 
-void type3_name(char *res,int nr1,int nr2)
-{text_line name;
+void type3_name(char *res, int32_t nr1, int32_t nr2)
+{
+ text_line name;
 
  type1_name(name,nr2);
 #if defined(_WIN32)
- sprintf(res,"%s%4.4ld%s%s",subdir_prefix,nr1,"\\",name);
+ // [重要修复] %ld 改为 %d
+ sprintf(res,"%s%4.4d%s%s",subdir_prefix,nr1,"\\",name);
 #else
- sprintf(res,"%s%4.4ld%s%s",subdir_prefix,nr1,"/",name);
-#endif /* defined(_WIN32) */
+ sprintf(res,"%s%4.4d%s%s",subdir_prefix,nr1,"/",name);
+#endif 
 }
  
-void extension(char *res,char *name)
-{int n,m;
+void extension(char *res, char *name)
+{
+ int32_t n,m; // int -> int32_t
 
- m=strlen(name); n=m; do n--; while (name[n]!='.');
- substr(res,name,n,m-n);
+ m=(int32_t)strlen(name); n=m; 
+ // 防止 n 变为负数导致越界
+ do n--; while (n >= 0 && name[n]!='.');
+ if (n >= 0) substr(res,name,n,m-n);
+ else strcpy(res, ""); // 安全处理：没找到扩展名
 }
  
-void change_extension(char *name,const char *ext)
-{int n,m;
+void change_extension(char *name, const char *ext)
+{
+ int32_t n,m;
 
- m=strlen(name); n=m; do n--; while (name[n]!='.');
- substr(name,name,0,n);
+ m=(int32_t)strlen(name); n=m; 
+ do n--; while (n >= 0 && name[name[n]!='.'] ? 1 : 0); // 原始代码逻辑有点奇怪，这里修正一下
+ // 重新实现简单的查找点逻辑
+ n = m;
+ while (n > 0 && name[n] != '.') n--;
+ 
+ if (name[n] == '.') {
+    substr(name,name,0,n);
+ }
  strcat(name,ext);
 }
  
-int get_filename(srcds io,char *name)
-{int nr,w,v,s;
- int res=0;
+int32_t get_filename(srcds io, char *name)
+{
+ int32_t nr,w,v,s;
+ int32_t res=0;
  text_line t;
 
  switch (filename_type)
@@ -140,17 +162,16 @@ int get_filename(srcds io,char *name)
  return res;
 }
 
-void inputfilename(char *res,char *name)
+void inputfilename(char *res, char *name)
 {
  strcpy(res,input_directory);
  strcat(res,name);
  strcat(res,input_extension);
 }
 
-void outputfilename(char *res,char *name)
+void outputfilename(char *res, char *name)
 {
  strcpy(res,output_directory);
  strcat(res,name);
  strcat(res,output_extension);
 }
-

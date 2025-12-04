@@ -1,8 +1,9 @@
 # ipem_auditory_model.pxd
+# Modernized for Cross-Platform Compatibility
 
 cdef extern from "IPEMAuditoryModel.h":
     void IPEMAuditoryModel_Setup(
-        long inNumOfChannels,
+        int inNumOfChannels,     
         double inFirstFreq,
         double inFreqDist,
         const char* inInputFileName,
@@ -10,7 +11,7 @@ cdef extern from "IPEMAuditoryModel.h":
         const char* inOutputFileName,
         const char* inOutputFilePath,
         double inSampleFrequency,
-        long inSoundFileFormat
+        int inSoundFileFormat 
     )
 
-    long IPEMAuditoryModel_Process()
+    int IPEMAuditoryModel_Process() 

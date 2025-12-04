@@ -18,9 +18,26 @@
     along with this program; if not, write to the Free Software
     Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 ------------------------------------------------------------------------------*/
+/* filterbank.c */
+/* Modernized for Cross-Platform Compatibility */
+
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
 
 #include "audiprog.h"
 #include "filterbank.h"
+#include "../library/command.h" /* 为了使用 open_writefile */
+
+#ifndef pi
+#define pi 3.14159265358979323846
+#endif
+
+// 辅助宏：min
+#ifndef min
+#define min(a,b) (((a)<(b))?(a):(b))
+#endif
 
 #define  ncel     2          /* number of 2nd-order cells per BPF      */
 #define  f0       1.5        /* min. f (kHz) for which u(f)~ln(f)      */
@@ -41,6 +58,9 @@ static double   ca,cb,cc;
 static double   cd,u0;
 static bpfdata  bpfd[max_nchan+1];       /* BPF filter coeffs and states     */
 
+// [新增] 声明辅助函数，确保类型一致
+extern int32_t round_int(double a);
+
 double u(double f)
 {if (f<=f0) return ca*atan(cb*f); else return cc*log(f)+cd;
 }
@@ -51,12 +71,8 @@ double umin1(double ut)
 }
 
 void define_bplp(double fs,double f1,double f2,double *kbp,double *cos_fie)
-/*********************************************************************
-  Analog bandpass to digital lowpass transform
-       s = kbp.(z^2-2.z.cos_fie+1)/(z^2-1)
-       wa = kbp.(cos_fie-cos(wd))/sin(wd)
- *********************************************************************/
-{double w1,w2,wc,hdw,rx;
+{
+ double w1,w2,wc,hdw,rx;
 
  rx=2*pi/fs;
  w1=rx*f1;
@@ -67,17 +83,11 @@ void define_bplp(double fs,double f1,double f2,double *kbp,double *cos_fie)
  *cos_fie=cos(wc)/cos(hdw);
 }
  
- 
 void lpbp2(double kbp,double cos_fie,double re,double im,
            double *alfa1,double *beta1,double *alfa2,double *beta2)
-/*********************************************************************
-  Digital lowpass to analog bandpass transform
-    z1=(k.cos_fie-s)/(k-s)    alfa1 = -2.re(z1)   beta = |z1|^2
-    z2=(k.cos_fie+s)/(k-s)    alfa2 = -2.re(z2)   beta = |z2|^2
-  with s = re + j.im (and im nonzero)
- *********************************************************************/
-{double rx,ry,re_sy,im_sy;
- double a,b,c,d,e/*,f*/; /* LVT 22/3/94: f is unreferenced */
+{
+ double rx,ry,re_sy,im_sy;
+ double a,b,c,d,e;
 
  rx=kbp*cos_fie; ry=pow(re-kbp,2.0)+pow(im,2.0);
  e=re-kbp;
@@ -95,12 +105,9 @@ void lpbp2(double kbp,double cos_fie,double re,double im,
 }
 
 double h2(double f,double fs,bpfdata *bpfd)
-/*******************************************************************
-   Compute the square of the bandpass frequency response in f (the
-   sampling frequency is fs) in case the gain is 1.
- *******************************************************************/
-{double resp,r,c1,c2,s1,s2;
- int m;
+{
+ double resp,r,c1,c2,s1,s2;
+ int32_t m;
 
  r=2*pi*f/fs; 
  c1=cos(r); c2=cos(2*r); 
@@ -116,29 +123,11 @@ double h2(double f,double fs,bpfdata *bpfd)
 }
  
 void butterworth(double fc,double uc,double fs,bpfdata *bpfd)
-/*******************************************************************
-   Butterworth bandpass filter design:
-     center frequency   : fc=umin1(uc)
-     sampling frequency : fs
-   Transfer function (order 2.ncel)
-     H(z) = gain . product of (1+a1/z+a2/z**2)/(1+b1/z+b2/z**2)
-   Procedure
-     1. Transform frequencies f1=umin1(uc-duc2) and f2=umin1(uc+duc2) 
-        to -1 and +1 by a bp-lp transform. 
-     2. Design normalized LPF of order ncel by Butterworth technique
-     3. Transform normalized lowpass filter to a BPF of order 2.ncel
-     3. Substitute two zeroes at z=-1 by a complex zero pair at freq.
-         fh = freq in (0.26fs,0.5fs) closest to umin1(uc+5)
-        This requires a gain correction:
-          (1-cos(rc))/sqrt[(1-cos(rh-rc))(1-cos(rh+rc))]
-        with rc=2.pi.fc/fs and rh=2.pi.fh/fs
-   Remark: if there were no zero-manipulation, duc2 would be 0.5
- ********************************************************************/
 {
 #define duc2  0.64
 
  double  kbp,cos_fie,f1,f2,fh,r; 
- int     m,k;
+ int32_t m,k;
 
  f1=umin1(uc-duc2); f2=umin1(uc+duc2); fh=umin1(uc+6); 
  define_bplp(fs,f1,f2,&kbp,&cos_fie); 
@@ -166,8 +155,9 @@ void butterworth(double fc,double uc,double fs,bpfdata *bpfd)
  bpfd->gain=1/sqrt(h2(fc,fs,bpfd));
 }
 
-void write_filterbank()
-{int i,p;
+void write_filterbank(void)
+{
+ int32_t i,p;
  double ut,f,fs,y,umax;
 
  if (open_writefile("filters.dat")) 
@@ -186,34 +176,18 @@ void write_filterbank()
  }
 }
  
-void setup_filterbank()
-/**********************************************************************
- Selection of the maximal sampling frequency (fsmp)
-   If largest_fc <= alpha*fssig then fsmp = fssig else fsmp = 2*fssig.
-   Ideally, alpha should be equal to 0.125, but it could be chosen a
-   little larger to take into account that the highest channels may
-   mostly carry unvoiced signals and that there is no need to require
-   that the harmonics of the main components introduced by the hair
-   cell models do not give rise to aliasing products which have to be
-   ruled out.
- Selection of channel sampling frequency fsk
-   If fc <= 0.125*fsmp then search for an fsk = fsmp/2^k that is not
-   smaller than fse = 1/Tse and that is not smaller than the minimum
-   of 8*fc and fsmp/16
-**********************************************************************/
+void setup_filterbank(void)
 {
 #define alpha 0.125
 
- int    p,k;
+ int32_t p,k;
  double fsk,r;
  FILE* theFilterFrequenciesFile = NULL;
 
  cc=1/ratio;
  cb=sqrt(ratio*f0/min_bw-1)/f0;
  ca=1/min_bw/cb; u0=ca*atan(cb*f0); cd=u0-cc*log(f0);
-/** AV **
- printf("ca,cb,cc,cd,u0: %10.5g %10.5g %10.5g %10.5g %10.5g\n",ca,cb,cc,cd,u0);
- ********/
+
  r=uc1+(nchan-1)*duc; r=umin1(r);
  if (r<=alpha*fssig) fsmp=fssig; else fsmp=2*fssig;
  Ne=round_int(Tse*fsmp); if (Ne>16) Ne=16; Nemask=Ne-1;
@@ -222,7 +196,7 @@ void setup_filterbank()
  /* open a file for the filter frequencies */ 
  theFilterFrequenciesFile = fopen("FilterFrequencies.txt","w");
  if (theFilterFrequenciesFile == NULL)
-	 printf("Error: Could not open output file FilterFrequencies.txt, but continuing program execution.");
+	 printf("Error: Could not open output file FilterFrequencies.txt, but continuing program execution.\n");
 
  for (p=1;p<=nchan;p++)
  {
@@ -232,7 +206,8 @@ void setup_filterbank()
    { indx[p]++; step[p]=2*step[p]; r=2*r; fsk=0.5*fsk; }
    stepmask[p]=step[p]-1;
    butterworth(fc[p],uc[p],fsk,&bpfd[p]);
-   printf("%3ld: fc(kHz),fsk(kHz),uc(cbu),step = %7.3f%7.3f%7.3f%3ld%3ld\n",p,
+   // [修复] %ld -> %d
+   printf("%3d: fc(kHz),fsk(kHz),uc(cbu),step = %7.3f%7.3f%7.3f%3d%3d\n",p,
      fc[p],fsk,uc[p],indx[p],step[p]);
    if (fc[p]>0.5*fsmp) printf("error: fc too high\n");
    
@@ -242,28 +217,26 @@ void setup_filterbank()
  }
 
  /* close the file */
- fclose(theFilterFrequenciesFile);
+ if (theFilterFrequenciesFile != NULL) fclose(theFilterFrequenciesFile);
 
  Tmodel=0.5;
  write_filterbank();
  max_step=step[1];
-/*** JPM: 20/10/98: new implementation of channel selection ***********/
+
  printf("low_ch: ");
  for (k=0;k<=max_step-1;k++)
  {
    low_ch[k]=nchan+1;
    for (p=1;p<=nchan;p++) if (k%step[p]==0) low_ch[k]=min(low_ch[k],p);
-   printf("%i ",low_ch[k]);
+   // [修复] %i -> %d
+   printf("%d ",low_ch[k]);
  }
  printf("\n");
-/**********************************************************************/
 }
 
-void init_filterbank()
-/*******************************************************************
-    Initialization of the state variables of the bandpass filters
- *******************************************************************/
-{int p,k;
+void init_filterbank(void)
+{
+ int32_t p,k;
 
  for (p=1;p<=nchan;p++)
  {yres[p]=0; ybpf[p]=0;
@@ -271,18 +244,12 @@ void init_filterbank()
  }
 }
 
-void filterbank()
-/*******************************************************************
-    Compute a sample of the BPF in channel p. The output ynp[p] is
-    only computed if n is a multiple of step[p].
- *******************************************************************/
-{int    m,p;
+void filterbank(void)
+{
+ int32_t m,p;
  double x,y;
 
  for (p=low_ch[nmod];p<=nchan;p++)
-/*
- for (p=1;p<=nchan;p++) if ((n & stepmask[p])==0)
-*/
  {y=bpfd[p].gain*decim[indx[p]];
   for (m=1;m<=ncel;m++)
   {x=y-bpfd[p].cell[m].b1*bpfd[p].cell[m].w1
