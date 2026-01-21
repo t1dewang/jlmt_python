@@ -1,4 +1,4 @@
-# jlmt_python(work in progress)
+# jlmt_python
 Implement jlmt (https://github.com/janatalab/jlmt) in Python.
 
 - Python version 3.9.0  
